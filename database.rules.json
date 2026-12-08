@@ -19,7 +19,7 @@
     },
     "opened": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'ZVNZ40KP86TM7xEiwTrTH9OoQlH3E'",
+      ".write": "auth != null && auth.uid === 'ZVNZ40KP86TM7xEiwTrTH9OoQlH3'",
       "$k": {
         ".write": "!data.exists()",
         ".validate": "newData.hasChild('at') && root.child('assignments').child($k).exists()"
