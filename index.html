@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advent Calendar 24/12/2026 - 01/01/2027</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #12263a; color: #fff; margin: 0; padding: 24px; }
+  h1 { text-align: center; }
+  #status { text-align: center; min-height: 1.5em; color: #f1c40f; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; }
+  .day { background: #1d3b57; border-radius: 12px; padding: 16px; }
+  .day h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  .person { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; min-height: 48px; }
+  button { cursor: pointer; border: 0; border-radius: 8px; padding: 8px 12px; background: #c0392b; color: #fff; font-size: 1rem; }
+  button:hover:not(:disabled) { background: #e74c3c; }
+  button:focus-visible { outline: 3px solid #f1c40f; outline-offset: 2px; }
+  button:disabled { background: #555; cursor: not-allowed; }
+  .gift { background: #f1c40f; color: #222; border-radius: 8px; padding: 6px 10px; font-weight: 600; text-align: center; font-size: .85rem; }
+  .gift .box { font-size: 1.6rem; display: block; }
+
+  #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+             background: rgba(0,0,0,.65); z-index: 10; overflow: hidden; }
+  #overlay.on { display: flex; }
+  #bigGift { position: relative; background: #f1c40f; color: #222; border-radius: 20px; padding: 28px 48px;
+             text-align: center; font-weight: 700; font-size: 1.6rem; box-shadow: 0 0 60px #f1c40f; }
+  #bigGift .box { font-size: 6rem; display: block; line-height: 1.1; }
+  #bigGift .doro { font-size: 3rem; letter-spacing: .1em; }
+  .spark { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 50%;
+           pointer-events: none; animation: burst 1.4s ease-out forwards; }
+  @keyframes burst {
+    from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
+</style>
+</head>
+<body>
+<h1>🎄 Advent Calendar 🎄</h1>
+<p id="status" role="status"></p>
+<div class="grid" id="grid"></div>
+<div id="overlay" aria-live="polite"><div id="bigGift"></div></div>
+
+<script>
+// Paste your Firebase Realtime Database URL here (no trailing slash), e.g.
+// https://my-advent-default-rtdb.europe-west1.firebasedatabase.app
+const DB_URL = "https://advent-calendar-2026-85018-default-rtdb.europe-west1.firebasedatabase.app/";
+
+const PEOPLE = ["Takis", "Maria", "Konstantinos", "Iasonas"];
+const START = new Date(2026, 11, 24);
+const END = new Date(2027, 0, 1);
+const pad = n => String(n).padStart(2, "0");
+const fmt = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+const keyOf = (d, name) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${name}`;
+
+const statusEl = document.getElementById("status");
+const cells = {}; // key -> {btn, slot, date, name}
+let opened = {};
+
+function render(key) {
+  const c = cells[key];
+  if (opened[key]) {
+    c.btn.disabled = true;
+    c.slot.innerHTML = "";
+    const g = document.createElement("div");
+    g.className = "gift";
+    g.innerHTML = `<span class="box" aria-hidden="true">🎁</span>DORO<br>${c.dateText} - ${c.name}`;
+    c.slot.appendChild(g);
+  }
+}
+
+async function refresh() {
+  try {
+    const r = await fetch(`${DB_URL}/opened.json`);
+    if (!r.ok) throw new Error(r.status);
+    opened = (await r.json()) || {};
+    Object.keys(cells).forEach(render);
+    statusEl.textContent = "";
+  } catch (e) {
+    statusEl.textContent = "Cannot reach the server. Check DB_URL and your connection.";
+  }
+}
+
+const COLORS = ["#f1c40f", "#e74c3c", "#2ecc71", "#3498db", "#e67e22", "#9b59b6", "#fff"];
+
+// Big gift pops in the middle with a firework, then flies back to its day box.
+async function celebrate(c) {
+  const overlay = document.getElementById("overlay");
+  const big = document.getElementById("bigGift");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  big.innerHTML = `<span class="box" aria-hidden="true">🎁</span><span class="doro">DORO</span><br>${c.dateText} - ${c.name}`;
+  overlay.classList.add("on");
+
+  if (!reduce) {
+    big.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: .7 },
+                 { transform: "scale(1)", opacity: 1 }], { duration: 700, easing: "ease-out" });
+    for (let wave = 0; wave < 3; wave++) {
+      setTimeout(() => {
+        for (let i = 0; i < 40; i++) {
+          const s = document.createElement("span");
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 150 + Math.random() * 250;
+          s.className = "spark";
+          s.style.background = COLORS[i % COLORS.length];
+          s.style.setProperty("--dx", `${Math.cos(ang) * dist}px`);
+          s.style.setProperty("--dy", `${Math.sin(ang) * dist}px`);
+          overlay.appendChild(s);
+          setTimeout(() => s.remove(), 1500);
+        }
+      }, wave * 500);
+    }
+  }
+
+  await new Promise(res => setTimeout(res, reduce ? 1500 : 3500));
+
+  if (!reduce) {
+    const from = big.getBoundingClientRect();
+    const to = c.btn.getBoundingClientRect();
+    const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+    await big.animate([{ transform: "none", opacity: 1 },
+                       { transform: `translate(${dx}px, ${dy}px) scale(.1)`, opacity: .2 }],
+                      { duration: 700, easing: "ease-in" }).finished;
+  }
+  overlay.classList.remove("on");
+}
+
+async function open(key) {
+  const c = cells[key];
+  c.btn.disabled = true;
+  try {
+    // Database rules allow writing a key only once, so a second press is rejected.
+    const r = await fetch(`${DB_URL}/opened/${key}.json`, {
+      method: "PUT",
+      body: JSON.stringify({ at: new Date().toISOString() })
+    });
+    if (r.ok) { statusEl.textContent = ""; await celebrate(c); }
+    else statusEl.textContent = "This gift was already opened.";
+  } catch (e) {
+    statusEl.textContent = "Network error, try again.";
+    c.btn.disabled = false;
+    return;
+  }
+  await refresh();
+}
+
+const grid = document.getElementById("grid");
+for (let d = new Date(START); d <= END; d.setDate(d.getDate() + 1)) {
+  const dateText = fmt(d);
+  const card = document.createElement("section");
+  card.className = "day";
+  card.innerHTML = `<h2>${dateText}</h2>`;
+  PEOPLE.forEach(name => {
+    const key = keyOf(d, name);
+    const row = document.createElement("div");
+    row.className = "person";
+    const slot = document.createElement("div");
+    const btn = document.createElement("button");
+    btn.textContent = `🎁 ${name}`;
+    btn.setAttribute("aria-label", `Open gift for ${name} on ${dateText}`);
+    btn.addEventListener("click", () => open(key));
+    cells[key] = { btn, slot, dateText, name };
+    row.append(btn, slot);
+    card.appendChild(row);
+  });
+  grid.appendChild(card);
+}
+
+refresh();
+setInterval(refresh, 5000); // pick up other people's openings
+</script>
+</body>
+</html>

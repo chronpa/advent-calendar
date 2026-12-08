@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "opened": {
+      ".read": true,
+      "$k": {
+        ".write": "!data.exists()",
+        ".validate": "$k.matches(/^(2026-12-(2[4-9]|3[01])|2027-01-01)_(Takis|Maria|Konstantinos|Iasonas)$/) && newData.hasChild('at')"
+      }
+    }
+  }
+}
