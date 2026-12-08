@@ -163,8 +163,9 @@ function renderPlan() {
 $("publishBtn").addEventListener("click", async () => {
   if (!plan) return;
   try {
+    msg("Publishing...");
     const opened = await db("opened");
-    if (opened && !confirm("Some gifts are already opened. Publishing will reset them. Continue?")) return;
+    if (opened && !confirm("Some gifts are already opened. Publishing will reset them. Continue?")) return msg("Publish cancelled.");
     const assignments = {};
     for (let d = 0; d < plan.days; d++) {
       PEOPLE.forEach(n => { const g = plan.byPerson[n][d]; assignments[`${isoDay(plan.start, d)}_${n}`] = { gift: g.name, value: g.value }; });
@@ -172,6 +173,7 @@ $("publishBtn").addEventListener("click", async () => {
     await db("opened", "DELETE");
     await db("assignments", "PUT", assignments);
     await db("config", "PUT", { start: plan.start, days: plan.days, distributed: true });
+    $("publishBtn").disabled = true;
     msg("Published. The calendar is live with the new gifts.");
   } catch (e) { msg(e.message); }
 });
