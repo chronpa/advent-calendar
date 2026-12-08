@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advent Calendar - Admin</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #12263a; color: #fff; margin: 0; padding: 24px; }
+  main { max-width: 900px; margin: 0 auto; }
+  section { background: #1d3b57; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h1, h2 { margin-top: 0; }
+  label { display: block; margin: 8px 0 4px; }
+  input, textarea { padding: 8px; border-radius: 6px; border: 0; font-size: 1rem; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 90px; }
+  button { cursor: pointer; border: 0; border-radius: 8px; padding: 8px 14px; background: #c0392b; color: #fff; font-size: 1rem; margin: 6px 6px 0 0; }
+  button.secondary { background: #34607f; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #f1c40f; outline-offset: 2px; }
+  #msg { color: #f1c40f; min-height: 1.5em; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #34607f; }
+  ul { padding-left: 20px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎄 Advent Calendar - Admin</h1>
+  <p id="msg" role="status"></p>
+
+  <section id="loginBox">
+    <h2>Login</h2>
+    <label for="email">Admin email</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <div><button id="loginBtn">Login</button></div>
+  </section>
+
+  <div id="panel" class="hidden">
+    <section>
+      <h2>1. Calendar settings</h2>
+      <label for="start">First day</label>
+      <input id="start" type="date">
+      <label for="days">Number of days (1-30)</label>
+      <input id="days" type="number" min="1" max="30">
+      <p id="needed"></p>
+    </section>
+
+    <section>
+      <h2>2. Gifts</h2>
+      <label for="bulk">Add gifts, one per line: <code>name; value</code></label>
+      <textarea id="bulk" placeholder="Chocolate box; 12.5&#10;Headphones; 40"></textarea>
+      <button id="addBtn">Add gifts</button>
+      <p id="giftCount"></p>
+      <ul id="giftList"></ul>
+    </section>
+
+    <section>
+      <h2>3. Distribute</h2>
+      <p>Gifts are shuffled randomly so every person gets the same number of gifts with totals as close as possible.</p>
+      <button id="previewBtn" class="secondary">Preview distribution</button>
+      <button id="publishBtn" disabled>Publish to calendar</button>
+      <button id="resetBtn" class="secondary">Reset opened gifts</button>
+      <div id="plan"></div>
+    </section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

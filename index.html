@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Advent Calendar 24/12/2026 - 01/01/2027</title>
+<title>Advent Calendar</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #12263a; color: #fff; margin: 0; padding: 24px; }
   h1 { text-align: center; }
@@ -41,54 +41,105 @@
 <div class="grid" id="grid"></div>
 <div id="overlay" aria-live="polite"><div id="bigGift"></div></div>
 
+<script src="config.js"></script>
 <script>
-// Paste your Firebase Realtime Database URL here (no trailing slash), e.g.
-// https://my-advent-default-rtdb.europe-west1.firebasedatabase.app
-const DB_URL = "https://advent-calendar-2026-85018-default-rtdb.europe-west1.firebasedatabase.app/";
-
+const DB_URL = CONFIG.DB_URL;
 const PEOPLE = ["Takis", "Maria", "Konstantinos", "Iasonas"];
-const START = new Date(2026, 11, 24);
-const END = new Date(2027, 0, 1);
 const pad = n => String(n).padStart(2, "0");
-const fmt = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-const keyOf = (d, name) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${name}`;
+const COLORS = ["#f1c40f", "#e74c3c", "#2ecc71", "#3498db", "#e67e22", "#9b59b6", "#fff"];
 
 const statusEl = document.getElementById("status");
-const cells = {}; // key -> {btn, slot, date, name}
+const grid = document.getElementById("grid");
+let cells = {};     // key -> {btn, slot, dateText, name}
+let cfgJson = "";   // last config, to detect changes
 let opened = {};
+const info = {};    // key -> {gift, value}, only known after opening
+
+function isoDay(start, i) {
+  const [y, m, d] = start.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + i);
+  return { iso: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+           text: `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${dt.getFullYear()}` };
+}
+
+function giftHtml(c, withBox) {
+  const i = info[c.key];
+  const what = i ? `<br>${esc(i.gift)} (${esc(i.value)} €)` : "";
+  return `${withBox}DORO<br>${c.dateText} - ${c.name}${what}`;
+}
+const esc = v => String(v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+function buildGrid(cfg) {
+  grid.innerHTML = "";
+  cells = {};
+  for (let d = 0; d < cfg.days; d++) {
+    const day = isoDay(cfg.start, d);
+    const card = document.createElement("section");
+    card.className = "day";
+    card.innerHTML = `<h2>${day.text}</h2>`;
+    PEOPLE.forEach(name => {
+      const key = `${day.iso}_${name}`;
+      const row = document.createElement("div");
+      row.className = "person";
+      const slot = document.createElement("div");
+      const btn = document.createElement("button");
+      btn.textContent = `🎁 ${name}`;
+      btn.setAttribute("aria-label", `Open gift for ${name} on ${day.text}`);
+      btn.addEventListener("click", () => open(key));
+      cells[key] = { key, btn, slot, dateText: day.text, name };
+      row.append(btn, slot);
+      card.appendChild(row);
+    });
+    grid.appendChild(card);
+  }
+}
 
 function render(key) {
   const c = cells[key];
-  if (opened[key]) {
-    c.btn.disabled = true;
-    c.slot.innerHTML = "";
-    const g = document.createElement("div");
-    g.className = "gift";
-    g.innerHTML = `<span class="box" aria-hidden="true">🎁</span>DORO<br>${c.dateText} - ${c.name}`;
-    c.slot.appendChild(g);
-  }
+  if (!opened[key]) return;
+  c.btn.disabled = true;
+  c.slot.innerHTML = `<div class="gift"><span class="box" aria-hidden="true">🎁</span>${giftHtml(c, "")}</div>`;
+}
+
+async function getInfo(key) {
+  if (info[key]) return;
+  const r = await fetch(`${DB_URL}/assignments/${key}.json`);
+  if (r.ok) info[key] = await r.json();
 }
 
 async function refresh() {
   try {
+    const cr = await fetch(`${DB_URL}/config.json`);
+    if (!cr.ok) throw new Error(cr.status);
+    const cfg = await cr.json();
+    if (!cfg || !cfg.distributed) {
+      grid.innerHTML = "";
+      cells = {};
+      cfgJson = "";
+      statusEl.textContent = "The calendar is not ready yet. Please come back later.";
+      return;
+    }
+    if (JSON.stringify(cfg) !== cfgJson) { cfgJson = JSON.stringify(cfg); buildGrid(cfg); }
     const r = await fetch(`${DB_URL}/opened.json`);
     if (!r.ok) throw new Error(r.status);
     opened = (await r.json()) || {};
-    Object.keys(cells).forEach(render);
+    await Promise.all(Object.keys(opened).filter(k => cells[k]).map(getInfo));
+    Object.keys(cells).forEach(k => {
+      if (opened[k]) render(k);
+      else { cells[k].btn.disabled = false; cells[k].slot.innerHTML = ""; }
+    });
     statusEl.textContent = "";
   } catch (e) {
-    statusEl.textContent = "Cannot reach the server. Check DB_URL and your connection.";
+    statusEl.textContent = "Cannot reach the server. Check CONFIG.DB_URL in config.js and your connection.";
   }
 }
-
-const COLORS = ["#f1c40f", "#e74c3c", "#2ecc71", "#3498db", "#e67e22", "#9b59b6", "#fff"];
 
 // Big gift pops in the middle with a firework, then flies back to its day box.
 async function celebrate(c) {
   const overlay = document.getElementById("overlay");
   const big = document.getElementById("bigGift");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  big.innerHTML = `<span class="box" aria-hidden="true">🎁</span><span class="doro">DORO</span><br>${c.dateText} - ${c.name}`;
+  big.innerHTML = giftHtml(c, `<span class="box" aria-hidden="true">🎁</span>`).replace("DORO", `<span class="doro">DORO</span>`);
   overlay.classList.add("on");
 
   if (!reduce) {
@@ -134,8 +185,11 @@ async function open(key) {
       method: "PUT",
       body: JSON.stringify({ at: new Date().toISOString() })
     });
-    if (r.ok) { statusEl.textContent = ""; await celebrate(c); }
-    else statusEl.textContent = "This gift was already opened.";
+    if (r.ok) {
+      statusEl.textContent = "";
+      await getInfo(key);
+      await celebrate(c);
+    } else statusEl.textContent = "This gift was already opened.";
   } catch (e) {
     statusEl.textContent = "Network error, try again.";
     c.btn.disabled = false;
@@ -144,30 +198,8 @@ async function open(key) {
   await refresh();
 }
 
-const grid = document.getElementById("grid");
-for (let d = new Date(START); d <= END; d.setDate(d.getDate() + 1)) {
-  const dateText = fmt(d);
-  const card = document.createElement("section");
-  card.className = "day";
-  card.innerHTML = `<h2>${dateText}</h2>`;
-  PEOPLE.forEach(name => {
-    const key = keyOf(d, name);
-    const row = document.createElement("div");
-    row.className = "person";
-    const slot = document.createElement("div");
-    const btn = document.createElement("button");
-    btn.textContent = `🎁 ${name}`;
-    btn.setAttribute("aria-label", `Open gift for ${name} on ${dateText}`);
-    btn.addEventListener("click", () => open(key));
-    cells[key] = { btn, slot, dateText, name };
-    row.append(btn, slot);
-    card.appendChild(row);
-  });
-  grid.appendChild(card);
-}
-
 refresh();
-setInterval(refresh, 5000); // pick up other people's openings
+setInterval(refresh, 5000); // pick up other people's openings and admin changes
 </script>
 </body>
 </html>
